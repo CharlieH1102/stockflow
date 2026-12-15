@@ -1,5 +1,10 @@
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
+from fastapi import FastAPI, HTTPException, Depends
+from sqlalchemy.orm import Session
+from sqlalchemy import select
+
+from app.database import get_db
+from app.models import Product 
+from app.schemas import ProductCreate, ProductResponse
 
 app = FastAPI(
     title="StockFlow API",
@@ -7,16 +12,6 @@ app = FastAPI(
     version="0.1.0"
 )
 
-class ProductCreate(BaseModel):
-    name: str = Field(min_length=1)
-    price: float = Field(gt=0)
-    quantity: int = Field(ge=0)
-
-products = [
-    {"id": 1, "name": "Keyboard", "price": 49.99, "quantity": 25}, 
-    {"id": 2, "name": "Mouse", "price": 24.99, "quantity": 40},
-    {"id": 3, "name": "Monitor", "price": 199.99, "quantity": 15}
-]
 
 @app.get("/")
 def root():
@@ -32,50 +27,69 @@ def health_check():
 def get_version():
     return {"application": "stockFlow", "version": "0.1.0"}
 
-@app.get("/products")
-def get_products():
-    return products
+@app.get("/products", response_model=list[ProductResponse])
+def get_products(db: Session = Depends(get_db)):
+    return db.scalars(select(Product).order_by(Product.id)).all()
 
-@app.get("/products/{product_id}")
-def get_product(product_id: int):
-    for product in products:
-        if product["id"] == product_id:
-            return product
+@app.get("/products/{product_id}", response_model=ProductResponse)
+def get_product(product_id: int, db: Session = Depends(get_db)):
+    product = db.get(Product, product_id)
 
-            
-    raise HTTPException(status_code=404, detail="Product not found")
+    if product is None:
+            raise HTTPException(status_code=404, detail="Product not found")
+        
+    return product
 
-@app.post("/products", status_code=201)
-def create_product(product: ProductCreate):
-    new_product = {
-        "id": max((p["id"] for p in products), default=0) + 1,
-        "name": product.name, 
-        "price": product.price, 
-        "quantity": product.quantity
-    }
 
-    products.append(new_product)
+@app.post("/products", status_code=201, response_model=ProductResponse)
+def create_product(product: ProductCreate, db: Session = Depends(get_db)):
+    new_product = Product(
+        name=product.name, 
+        price=product.price, 
+        quantity=product.quantity
+    )
+
+    db.add(new_product)
+    db.commit()
+    db.refresh(new_product)
 
     return new_product
 
-@app.put("/products/{product_id}")
-def update_product(product_id: int, updated_product: ProductCreate):
-    for product in products:
-        if product["id"] == product_id:
-            product["name"] = updated_product.name
-            product["price"] = updated_product.price
-            product["quantity"] = updated_product.quantity
+@app.put("/products/{product_id}", response_model=ProductResponse)
+def update_product(
+        product_id: int,
+        updated_product: ProductCreate,
+        db: Session = Depends(get_db)
+):
+    product = db.get(Product, product_id)
 
-            return product
+    if product is None:
+        raise HTTPException(status_code=404, detail="Product not found")
 
-    raise HTTPException(status_code=404, detail="Product not found")
+    product.name = updated_product.name
+    product.price = updated_product.price
+    product.quantity = updated_product.quantity
+
+    db.commit()
+    db.refresh(product)
+
+    return product
 
 @app.delete("/products/{product_id}")
-def delete_product(product_id: int):
-    for product in products:
-        if product["id"] == product_id:
-            products.remove(product)
+def delete_product(
+    product_id: int, 
+    db: Session = Depends(get_db)
+):
+    product = db.get(Product, product_id)
 
-            return {"message": "Product deleted successfully"}
 
-    raise HTTPException(status_code=404, detail="Product not found")
+    if product is None:
+            raise HTTPException(status_code=404, detail="Product not found")
+
+
+    db.delete(product)
+    db.commit()
+    
+
+    return {"message": "Product deleted successfully"}
+
