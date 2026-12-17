@@ -1,8 +1,18 @@
-from sqlalchemy import Integer, String, Numeric, CheckConstraint
-from sqlalchemy.orm import Mapped, mapped_column
+from datetime import datetime
 from decimal import Decimal
+
+
+from sqlalchemy import (Integer,
+    String,
+    Numeric,
+    CheckConstraint,
+    UniqueConstraint, 
+    ForeignKey,
+    DateTime, 
+    func
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
-from sqlalchemy import Integer, String, Numeric, CheckConstraint, UniqueConstraint
 
 class Product(Base):
     __tablename__ = "products"
@@ -25,3 +35,84 @@ class Product(Base):
         CheckConstraint("reorder_level >= 0", name="check_reorder_level"),
         UniqueConstraint("sku", name="uq_products_sku"),
     )
+
+class Order(Base):
+    __tablename__ = "orders"
+
+    id: Mapped[int] = mapped_column(
+        Integer, primary_key=True
+    )
+
+    customer_name: Mapped[str] = mapped_column(
+        String(100), nullable=False
+    )
+
+    total_amount: Mapped[Decimal] = mapped_column(
+        Numeric(14, 2), nullable=False
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False
+    )
+
+    items: Mapped[list["OrderItem"]] = relationship(
+        back_populates="order"
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "total_amount >= 0",
+            name="check_order_total"
+        ),
+    )
+
+class OrderItem(Base):
+    __tablename__ = "order_items"
+
+    id: Mapped[int] = mapped_column(
+        Integer, primary_key=True
+    )
+
+    order_id: Mapped[int] = mapped_column(
+        ForeignKey("orders.id"),
+        nullable=False,
+        index=True
+    )
+
+    product_id: Mapped[int] = mapped_column(
+        ForeignKey("products.id"),
+        nullable=False,
+        index=True
+    )
+
+    quantity: Mapped[Decimal] = mapped_column(
+        Integer, nullable=False
+    )
+
+    unit_price: Mapped[Decimal] = mapped_column(
+        Numeric(10, 2), nullable=False
+    )
+
+    order: Mapped["Order"] = relationship(
+        back_populates="items"
+    )
+
+    product: Mapped["Product"] = relationship()
+
+    __table_args__ = ( 
+        CheckConstraint(
+            "quantity > 0", 
+            name="check_order_item_quantity"
+        ),
+        CheckConstraint(
+            "unit_price > 0",
+            name="check_order_item_price"
+        ),
+        UniqueConstraint(
+            "order_id", "product_id",
+            name="uq_order_product"
+        ),
+    )
+

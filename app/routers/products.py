@@ -86,7 +86,7 @@ def update_product(
         updated_product: ProductCreate,
         db: Session = Depends(get_db)
 ):
-    product = db.get(Product, product_id)
+    product = db.get(Product, product_id, with_for_update=True)
 
     if product is None:
         raise HTTPException(status_code=404, detail="Product not found")
@@ -122,12 +122,25 @@ def delete_product(
 
 
     if product is None:
-            raise HTTPException(status_code=404, detail="Product not found")
+        raise HTTPException(
+            status_code=404,
+            detail="Product not found"
+        )
 
-
-    db.delete(product)
-    db.commit()
+    try:
+        db.delete(product)
+        db.commit()
     
+    except IntegrityError as error:
+        db.rollback()
+
+        if error.orig.sqlstate == "23503":
+            raise HTTPException(
+                status_code=409,
+                detail="Cannot delete a product associated with existing orders"
+            )
+
+        raise
 
     return {"message": "Product deleted successfully"}
 
