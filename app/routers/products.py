@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import select, or_
 from sqlalchemy.exc import IntegrityError
 
+from app.dependencies import get_current_user, require_admin
 from app.database import get_db
 from app.models import Product
 from app.schemas import ProductCreate, ProductResponse
@@ -13,7 +14,7 @@ router = APIRouter(
     tags=["Products"]
 )
 
-@router.get("", response_model=list[ProductResponse])
+@router.get("", response_model=list[ProductResponse], dependencies=[Depends(get_current_user)])
 def get_products(
     search: str | None = None,
     low_stock: bool = False,
@@ -42,7 +43,7 @@ def get_products(
 
     return db.scalars(statement).all()
 
-@router.get("/{product_id}", response_model=ProductResponse)
+@router.get("/{product_id}", response_model=ProductResponse, dependencies=[Depends(get_current_user)])
 def get_product(product_id: int, db: Session = Depends(get_db)):
     product = db.get(Product, product_id)
 
@@ -52,7 +53,7 @@ def get_product(product_id: int, db: Session = Depends(get_db)):
     return product
 
 
-@router.post("", status_code=201, response_model=ProductResponse)
+@router.post("", status_code=201, response_model=ProductResponse, dependencies=[Depends(require_admin)])
 def create_product(product: ProductCreate, db: Session = Depends(get_db)):
     new_product = Product(
         name=product.name, 
@@ -80,7 +81,7 @@ def create_product(product: ProductCreate, db: Session = Depends(get_db)):
 
     return new_product
 
-@router.put("/{product_id}", response_model=ProductResponse)
+@router.put("/{product_id}", response_model=ProductResponse, dependencies=[Depends(require_admin)])
 def update_product(
         product_id: int,
         updated_product: ProductCreate,
@@ -113,7 +114,7 @@ def update_product(
 
     return product
 
-@router.delete("/{product_id}")
+@router.delete("/{product_id}", dependencies=[Depends(require_admin)])
 def delete_product(
     product_id: int, 
     db: Session = Depends(get_db)

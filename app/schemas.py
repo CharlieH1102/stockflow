@@ -24,10 +24,12 @@ class OrderItemCreate(BaseModel):
 
 
 class OrderCreate(BaseModel):
-    customer_name: str = Field(min_length=1, max_length=100)
-    items: list[OrderItemCreate] = Field(min_length=1, max_length=100)
+    items: list[OrderItemCreate] = Field(
+        min_length=1,
+        max_length=100
+    )
 
-    model_config = ConfigDict(str_strip_whitespace=True)
+    model_config = ConfigDict(extra="forbid")
 
 class OrderItemResponse(OrderItemCreate):
     id: int
@@ -37,9 +39,38 @@ class OrderItemResponse(OrderItemCreate):
 
 class OrderResponse(BaseModel):
     id: int
+    user_id: int | None
     customer_name: str
     total_amount: Decimal
     created_at: datetime
     items: list[OrderItemResponse]
 
     model_config = ConfigDict(from_attributes=True)
+
+class UserCreate(BaseModel):
+    username: str = Field(
+        min_length=3,
+        max_length=50,
+        pattern=r"^[a-z0-9_]+$"
+    )
+
+    password: str = Field(
+        min_length=12,
+        max_length=128
+    )
+
+    model_config = ConfigDict(extra="forbid")
+
+class UserResponse(BaseModel):
+    id: int
+    username: str
+    role: str
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+class Token(BaseModel):
+    access_token: str
+    token_type: str
+
+

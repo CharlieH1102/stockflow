@@ -43,6 +43,12 @@ class Order(Base):
         Integer, primary_key=True
     )
 
+    user_id: Mapped[int | None] = mapped_column(
+    ForeignKey("users.id", name="fk_orders_user_id"),
+    nullable=True,
+    index=True
+    )
+
     customer_name: Mapped[str] = mapped_column(
         String(100), nullable=False
     )
@@ -116,3 +122,40 @@ class OrderItem(Base):
         ),
     )
 
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(
+        Integer, primary_key=True
+    )
+
+
+
+    username: Mapped[str] = mapped_column(
+        String(50), nullable=False
+    )
+
+    password_hash: Mapped[str] = mapped_column(
+        String(255), nullable=False
+    )
+
+    role: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="customer",
+        server_default="customer"
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False
+    )
+
+    __table_args__ = (
+        UniqueConstraint("username", name="uq_users_username"),
+        CheckConstraint(
+            "role IN ('admin', 'customer')",
+            name="check_user_role"
+        ),
+    )
