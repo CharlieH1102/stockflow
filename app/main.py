@@ -25,5 +25,5 @@ def health_check():
 
 @app.get("/version")
 def get_version():
-    return {"application": "stockFlow", "version": "0.1.0"}
+    return {"application": "StockFlow", "version": "0.1.0"}
 
