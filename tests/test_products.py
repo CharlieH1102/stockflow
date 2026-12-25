@@ -332,3 +332,92 @@ def test_create_product_negative_quantity(client, make_user):
     assert response.status_code == 422
 
 
+def test_list_products(client, make_user, make_product):
+    headers = make_user(role="admin")
+
+    make_product(headers, name="Keyboard", sku="KB-001")
+    make_product(headers, name="Mouse", sku="MS-001")
+
+    response = client.get(
+        "/products",
+        headers=headers
+    )
+
+    assert response.status_code == 200
+
+    products = response.json()
+
+    assert len(products) == 2
+    assert {p["sku"] for p in products} == {
+        "KB-001", "MS-001"
+    }
+
+def test_product_pagination(
+    client, make_user, make_product
+):
+    headers = make_user(role="admin")
+
+    make_product(headers, name="Keyboard", sku="KB-001")
+    make_product(headers, name="Mouse", sku="MS-001")
+    make_product(headers, name="Monitor", sku="MN-001")
+
+    first_page = client.get(
+        "/products",
+        headers=headers,
+        params={"limit": 2, "skip": 0}
+    )
+
+    second_page = client.get(
+        "/products",
+        headers=headers,
+        params={"limit": 2, "skip": 2}
+    )
+
+    assert first_page.status_code == 200
+    assert second_page.status_code == 200
+
+    assert len(first_page.json()) == 2
+    assert len(second_page.json()) == 1
+
+    first_ids = {p["id"] for p in first_page.json()}
+    second_ids = {p["id"] for p in second_page.json()}
+
+    assert first_ids.isdisjoint(second_ids)
+
+
+def test_product_search(client, make_user, make_product):
+    headers = make_user(role="admin")
+
+    make_product(headers, name="Keyboard", sku="KB-001")
+    make_product(headers, name="Mouse", sku="MS-001")
+
+    response = client.get(
+        "/products",
+        headers=headers,
+        params={"search": "Keyboard"}
+    )
+
+    assert response.status_code == 200
+
+    products = response.json()
+
+    assert len(products) == 1
+    assert products[0]["name"] == "Keyboard"
+
+def test_invalid_product_pagination(client, make_user):
+    headers = make_user()
+
+    response = client.get(
+        "/products",
+        headers=headers,
+        params={"limit": -1, "skip": 0}
+    )
+
+    assert response.status_code == 422
+
+
+
+
+
+        
+
